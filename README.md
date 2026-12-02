@@ -22,8 +22,6 @@
 
 - **Windows 控制台 v1.0.0**：[Releases · v1.0.0](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/v1.0.0)（`OpenXiaoAIConsole.exe`，单文件）
 - **XiaoAI-Plus 部署包**：[Releases · v0.1.0](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/v0.1.0)（`oh2p.tar.gz`）
-- **OH2P 1.60.2 补丁固件**：[Releases · firmware-oh2p-1.60.2](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/firmware-oh2p-1.60.2)
-- **OH2P 1.62.2 补丁固件**：[Releases · firmware-oh2p-1.62.2](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/firmware-oh2p-1.62.2)
 
 ## 功能
 
@@ -41,7 +39,7 @@
 2. 克隆或下载本仓库；
 3. 双击 `packages/flash-gui-py/启动控制台.cmd`；
 4. 打开左侧「初始化」，安装缺失的依赖（pywebview / paramiko）；
-5. 把 Amlogic 刷机工具 zip 放进 `packages/flash-gui-py/tools/`（「初始化」菜单里有下载入口）；
+5. 把 Amlogic 刷机工具 zip 放进 `packages/flash-gui-py/tools/`（按控制台初始化提示准备）；
 6. 回到刷机页，选择机型、固件和刷机工具，开始刷机。
 
 初始化完成前，「刷机」「部署」菜单是锁定的；依赖装好后点「下一步：刷机」进入控制台。
@@ -57,7 +55,7 @@
 | 小爱音箱 Pro（LX06） | 1.94.13 |
 | Xiaomi 智能音箱 Pro（OH2P） | 1.60.2 / 1.62.2 |
 
-> OH2P 补丁固件见 [1.60.2 Release](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/firmware-oh2p-1.60.2) 和 [1.62.2 Release](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/firmware-oh2p-1.62.2)；控制台会优先使用 `firmware/` 下的本地文件，也可以点「浏览」手动选择。
+> OH2P 补丁固件不在本 README 提供下载地址；控制台会优先使用 `firmware/` 下的本地文件，也可以点「浏览」手动选择。
 
 其他型号请勿使用，刷错固件有变砖风险。
 
