@@ -128,8 +128,13 @@ Transport HttpsTransport(const config::Memory& cfg,const std::string& ca_file) {
       if(n>0){wire.append(buffer,n);if(wire.size()>kCacheLimit+32768){Diagnostic("receive",phase,"size_limit");return {};}continue;}
       int error=SSL_get_error(c.ssl,n);
       // HTTP Connection: close also permits peers closing TCP without close_notify.
+      bool unexpected_eof=false;
+#ifdef SSL_R_UNEXPECTED_EOF_WHILE_READING
+      unexpected_eof=(error==SSL_ERROR_SSL &&
+        ERR_GET_REASON(ERR_peek_error())==SSL_R_UNEXPECTED_EOF_WHILE_READING);
+#endif
       if(error==SSL_ERROR_ZERO_RETURN || (error==SSL_ERROR_SYSCALL && n==0) ||
-         (error==SSL_ERROR_SSL && ERR_GET_REASON(ERR_peek_error())==SSL_R_UNEXPECTED_EOF_WHILE_READING))break;
+         unexpected_eof)break;
       if(!Retry(c,n,deadline)){Diagnostic("receive",phase,Clock::now()>=deadline?"timeout":"io_error",error);return {};}
     }
     Diagnostic("receive",phase,"ok");phase=Clock::now();int status=0;std::string payload;

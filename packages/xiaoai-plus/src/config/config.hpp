@@ -8,9 +8,9 @@
 namespace xiaoai_plus::config {
 
 // Aplay consumes 24 kHz mono S16LE. The output adapter converts F32 PCM if detected.
-inline constexpr int kTtsPcmSampleRate = 24000;
-inline constexpr int kTtsPcmChannels = 1;
-inline constexpr int kTtsPcmBitsPerSample = 16;
+constexpr int kTtsPcmSampleRate = 24000;
+constexpr int kTtsPcmChannels = 1;
+constexpr int kTtsPcmBitsPerSample = 16;
 
 struct RealtimePreset {
   std::string ws_url{"wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue"};

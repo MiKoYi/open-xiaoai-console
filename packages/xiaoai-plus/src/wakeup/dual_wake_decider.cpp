@@ -5,8 +5,8 @@
 namespace xiaoai_plus::wakeup {
 
 namespace {
-constexpr std::string_view kShort = "豆包";
-constexpr std::string_view kLong = "豆包豆包";
+const std::string_view kShort = "豆包";
+const std::string_view kLong = "豆包豆包";
 }  // namespace
 
 DualWakeDecider::DualWakeDecider(bool both_labels,
@@ -17,14 +17,14 @@ DualWakeDecider::DualWakeDecider(bool both_labels,
       duplicate_quiet_(duplicate_quiet) {}
 
 std::optional<std::string> DualWakeDecider::Emit(std::string label, Time now) {
-  pending_short_.reset();
+  pending_short_ = std::nullopt;
   quiet_until_ = now + duplicate_quiet_;
   return label;
 }
 
 std::optional<std::string> DualWakeDecider::OnHit(std::string_view label, Time now) {
   if (label != kShort && label != kLong) {
-    pending_short_.reset();
+    pending_short_ = std::nullopt;
     return std::string(label);  // Preserve existing behavior for other labels.
   }
   if (quiet_until_ && now < *quiet_until_) return std::nullopt;
@@ -56,8 +56,8 @@ std::optional<std::string> DualWakeDecider::Tick(Time now) {
 }
 
 void DualWakeDecider::Reset() {
-  pending_short_.reset();
-  quiet_until_.reset();
+  pending_short_ = std::nullopt;
+  quiet_until_ = std::nullopt;
 }
 
 }  // namespace xiaoai_plus::wakeup

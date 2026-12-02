@@ -122,8 +122,8 @@ void CollectUsage(const nlohmann::json& value, const std::string& prefix,
 
 std::optional<uint64_t> FindUsage(const Event& event, std::initializer_list<const char*> paths) {
   for (const char* path : paths)
-    for (const auto& [key, count] : event.usage_numbers)
-      if (key == path) return count;
+    for (const auto& entry : event.usage_numbers)
+      if (entry.first == path) return entry.second;
   return std::nullopt;
 }
 
@@ -313,7 +313,7 @@ Event Session::Receive(const std::string& json_text) {
       event.log_id = msg["X-Tt-Logid"].get<std::string>();
     else if (detail->contains("X-Tt-Logid") && (*detail)["X-Tt-Logid"].is_string())
       event.log_id = (*detail)["X-Tt-Logid"].get<std::string>();
-    state_ = event.error_code == 45000003 ? State::kClosed : State::kFailed;
+    state_ = (event.error_code && *event.error_code == 45000003) ? State::kClosed : State::kFailed;
     return event;
   }
   if (event.type == "session.created") {

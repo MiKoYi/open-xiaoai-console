@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cerrno>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cmath>
 #include <fstream>
@@ -31,6 +32,28 @@ namespace xiaoai_plus::app {
 namespace {
 
 const auto kLog = xiaoai_plus::GetLogger("app");
+
+// The native ledd animation is not driven by our custom KWS. Use the same
+// ubus-backed helpers as the firmware for the OH2P LED state machine.
+void ShowLed(const char* mode, const char* rgb = nullptr) {
+  std::string cmd = "/bin/show_led ";
+  cmd += mode;
+  if (rgb != nullptr) {
+    cmd += " ";
+    cmd += rgb;
+  }
+  cmd += " >/dev/null 2>&1";
+  std::system(cmd.c_str());
+}
+
+void ShutLed(const char* mode) {
+  std::string cmd = "/bin/shut_led ";
+  cmd += mode;
+  cmd += " >/dev/null 2>&1";
+  std::system(cmd.c_str());
+}
+
+
 
 void PauseMphelperBounded() {
   pid_t pid = -1;
@@ -224,6 +247,20 @@ std::vector<std::string> LoadWakeupKeywords(const std::string& keywords_file) {
 
 }  // namespace
 
+void App::StartWakeLed() {
+  // OH2P ledd has fixed animations only; 9 is its full-ring listening light.
+  ShowLed("9");
+}
+
+void App::StopWakeLed() {
+  ShutLed("1");
+  ShutLed("11");
+  ShutLed("9");
+  ShutLed("2");
+  ShutLed("41");
+  ShowLed("c");
+}
+
 App::App(config::Config cfg, bool kws_only, bool trial_once, bool kws_diagnostics,
          int kws_s32_shift, int kws_input_channel)
     : cfg_(std::move(cfg)), kws_only_(kws_only), trial_once_(trial_once),
@@ -322,7 +359,7 @@ App::App(config::Config cfg, bool kws_only, bool trial_once, bool kws_diagnostic
   callbacks.on_asr_final = [this](const std::string& text) { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load())OnAsrFinal(text); };
   callbacks.on_asr_empty = [this]() { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load()){UplinkLevelEvent(2);gate_->SetUserTurnOpen(false);} };
   callbacks.on_user_activity = [this]() { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load())OnUserActivity(); };
-  callbacks.on_session_closed = [this](const std::string& reason) { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load())OnSessionClosed(reason); };
+  callbacks.on_session_closed = [this](const std::string& reason) { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load())this->OnSessionClosed(reason); };
   callbacks.on_chat_ended = [this]() { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load())OnChatEnded(); };
   callbacks.on_exit_intent = [this]() { std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_); if(legacy_effects_live_.load())OnServerExitIntent(); };
   callbacks.on_response_text = [this](const realtime::duplex::Event& event) {
@@ -361,11 +398,11 @@ App::App(config::Config cfg, bool kws_only, bool trial_once, bool kws_diagnostic
     barge_capture_=std::make_unique<audio::OrdinaryBargeCapture>(*barge_aec_,*barge_vad_,
       cfg_.conversation.barge_processing_io_delay_hint_ms);
     realtime::Client::Callbacks fresh;
-    fresh.on_transport_event=[this](const auto& envelope,const auto& event) { OnFreshEvent(envelope,event); };
+    fresh.on_transport_event=[this](const auto& envelope,const auto& event) { this->OnFreshEvent(envelope,event); };
     fresh.on_transport_closed=[this](const auto& envelope,const auto& reason) {
       std::lock_guard<std::recursive_mutex> fence(transport_effect_mu_);
       { std::lock_guard<std::mutex> lock(barge_mu_);if(envelope!=fresh_envelope_)return; }
-      OnSessionClosed(reason);
+      this->OnSessionClosed(reason);
     };
     fresh.on_fatal=[this] { FailWorker("fresh_realtime"); };
     fresh_client_=std::make_unique<realtime::Client>(cfg_,std::move(fresh),trial_once_,false,false,true);
@@ -567,6 +604,7 @@ void App::DispatchKwsDecision(const KwsBlock& block,const wakeup::LocalListener:
 }
 void App::OnKwsEnd(const KwsTicket& ticket) {
   if(!KwsTicketCurrent(ticket))return;
+  StopWakeLed();
   session_ready_.store(false);InterruptPlayback();
   if(memory_)memory_->Interrupt(ticket.identity);
   if(client_)(void)client_->InterruptResponse();
@@ -580,8 +618,8 @@ bool App::StartRecorder() {
   };
   if(barge_capture_) {InvalidateKws();capture_healthy_.store(false);healthy_capture_generation_=0;healthy_capture_deliveries_=0;}
   if(barge_capture_)return recorder_->StartStamped(
-    [this](const auto& chunk,const auto& stamp) {OnInputAudioStamped(chunk,stamp);},failed,stderr_observer);
-  return recorder_->Start([this](const auto& chunk) {OnInputAudio(chunk);},failed,
+    [this](const auto& chunk,const auto& stamp) {this->OnInputAudioStamped(chunk,stamp);},failed,stderr_observer);
+  return recorder_->Start([this](const auto& chunk) {this->OnInputAudio(chunk);},failed,
     kws_stats_ ? std::function<void(const char*,size_t)>(stderr_observer) : std::function<void(const char*,size_t)>{});
 }
 void App::OnInputAudioStamped(const std::vector<uint8_t>& chunk,const audio::CaptureStamp& stamp) {
@@ -594,7 +632,7 @@ void App::OnInputAudioStamped(const std::vector<uint8_t>& chunk,const audio::Cap
     }
   }
   if(!stamp.continuous)InvalidateKws();
-  OnInputAudio(chunk);
+  this->OnInputAudio(chunk);
 }
 void App::QueueMemoryAction(memory::Action action) {
   if(action.restart && !action.after_reply && action.epoch==memory_epoch_.load()) {
@@ -1018,6 +1056,7 @@ void App::Stop() {
   if(stopping_.exchange(true))return;
   if (!kws_only_ && running_.load()) (void)volume_.Snapshot();
   kLog->info("app stopping");
+  StopWakeLed();
   running_.store(false);
   kws_accepting_.store(false);
   InvalidateKws();
@@ -1585,6 +1624,7 @@ void App::OnSessionClosed(const std::string& reason) {
   if (stopping_.load()) {
     return;
   }
+  StopWakeLed();
   kLog->info("session closed: {}", reason);
   {std::lock_guard<std::mutex> lock(mu_);reply_pending_=false;}
   control_cv_.notify_one();
@@ -1651,6 +1691,7 @@ void App::OnWakeInterrupt(const std::string& reason) {OnWakeInterrupt(reason,Kws
 void App::OnWakeInterrupt(const std::string&,const KwsTicket& ticket) {
   if(ticket && !KwsTicketCurrent(ticket))return;
   if(!ticket)InvalidateKws();
+  StartWakeLed();
   if (memory_) memory_->Interrupt(ticket ? ticket.identity : memory_epoch_.load());
   kLog->info("local wake interrupted playback");
   {
@@ -1733,6 +1774,7 @@ void App::OnArm(const std::string& reason,const KwsTicket& ticket) {
     if (gate_) gate_->Disarm("native_xiaoai_active");
     return;
   }
+  StartWakeLed();
   if (kws_only_) {
     if (gate_) gate_->Disarm("kws_only");
     return;
@@ -1856,7 +1898,7 @@ void App::ControlLoop() {
       barge_cv_.wait_for(lock,std::chrono::milliseconds(250),[this]{return capture_healthy_.load() || stopping_.load();});
       if(!capture_healthy_.load()) {
         std::lock_guard<std::mutex> control(control_mu_);
-        memory_actions_.push_front(std::move(*memory_action));memory_action.reset();
+        memory_actions_.push_front(std::move(*memory_action));memory_action = std::nullopt;
       }
     }
     if (memory_action && !stopping_.load() && gate_->step()==wakeup::Step::kActive &&

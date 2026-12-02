@@ -28,14 +28,13 @@ void KwsAgc::Process(int16_t* samples, size_t count) {
       energy += x * x;
     }
     envelope_ = 0.9 * envelope_ + 0.1 * energy / n;
-    const double desired = std::clamp(0.0562 / std::max(std::sqrt(envelope_), 1e-6),
-                                      1.0, 15.85);
+    const double desired = std::max(1.0, std::min(15.85, 0.0562 / std::max(std::sqrt(envelope_), 1e-6)));
     gain_ = 0.9 * gain_ + 0.1 * desired;
     for (size_t j = 0; j < n; ++j) {
       const double amplified = samples[offset + j] * gain_;
       // Saturate before conversion: loud transients cannot wrap around S16.
       samples[offset + j] = static_cast<int16_t>(
-          std::clamp(std::nearbyint(amplified), -32768.0, 32767.0));
+          std::max(-32768.0, std::min(32767.0, std::nearbyint(amplified))));
     }
   }
 }

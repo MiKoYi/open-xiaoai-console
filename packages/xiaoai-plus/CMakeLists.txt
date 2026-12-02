@@ -3,6 +3,14 @@ project(xiaoai_plus LANGUAGES CXX)
 
 option(XIAOAI_NATIVE_ONLY "Build the native speech frontend without ALSA capture/KWS" OFF)
 
+# The OH2P kernel is 4.9, before the Linux 5.1 time64 syscalls were added.
+# Building armhf against a modern glibc otherwise emits clock_gettime64 /
+# clock_nanosleep_time64 calls, which the device traps with SIGSYS.
+# Keep the 32-bit time_t ABI so the static binary only uses the old syscalls.
+if(CMAKE_CROSSCOMPILING)
+  add_compile_definitions(_TIME_BITS=32 _FILE_OFFSET_BITS=32)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

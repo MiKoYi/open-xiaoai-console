@@ -485,7 +485,7 @@ bool Client::OpenConnection(std::chrono::milliseconds timeout) {
   ws->setUrl(cfg_.realtime.ws_url());
   ws->disableAutomaticReconnection();
   ix::WebSocketHttpHeaders headers;
-  for (const auto& [name, value] : cfg_.realtime.request_headers()) headers[name] = value;
+  for (const auto& entry : cfg_.realtime.request_headers()) headers[entry.first] = entry.second;
   ws->setExtraHeaders(headers);
   ix::SocketTLSOptions tls;
   tls.caFile = cfg_.realtime.preset.ca_file;
@@ -524,7 +524,7 @@ bool Client::OpenConnection(std::chrono::milliseconds timeout) {
         std::lock_guard<std::mutex> lock(state_mu_);
         phase = PhaseName(session_.state());
       }
-      if (msg->type == ix::WebSocketMessageType::Close && std::string_view(phase) == "closed")
+      if (msg->type == ix::WebSocketMessageType::Close && std::string(phase) == "closed")
         kLog->info("handshake/socket event=close phase=closed http_status=0 X-Tt-Logid=unavailable");
       else
         kLog->warn("handshake/socket event={} phase={} http_status={} X-Tt-Logid=unavailable",
@@ -661,10 +661,14 @@ bool Client::InheritRetiredUsage(Client& retired) {
   if(this==&retired || !fresh_transport_control_ || running_.load() || retired.running_.load() ||
      cfg_.conversation.usage_dir!=retired.cfg_.conversation.usage_dir ||
      cfg_.conversation.daily_token_limit!=retired.cfg_.conversation.daily_token_limit || trial_once_!=retired.trial_once_)return false;
-  std::scoped_lock state_lock(state_mu_,retired.state_mu_);
+  std::unique_lock<std::mutex> state_lock(state_mu_,std::defer_lock);
+  std::unique_lock<std::mutex> retired_state_lock(retired.state_mu_,std::defer_lock);
+  std::lock(state_lock,retired_state_lock);
   if(!fresh_retired_ || fresh_envelope_.valid() ||
      retired.sender_thread_.joinable() || retired.cleanup_thread_.joinable())return false;
-  std::scoped_lock connection_lock(conn_mu_,retired.conn_mu_);
+  std::unique_lock<std::mutex> connection_lock(conn_mu_,std::defer_lock);
+  std::unique_lock<std::mutex> retired_connection_lock(retired.conn_mu_,std::defer_lock);
+  std::lock(connection_lock,retired_connection_lock);
   if(ws_ || retired.ws_)return false;
   if(retired_usage_!=retired.retired_usage_) {
     std::lock_guard<std::mutex> book_lock(retired_usage_->mutex);
@@ -1092,8 +1096,8 @@ void Client::HandleText(const std::string& text,const IdentitySessionOrigin& ori
   if (event.type == "response.done") {
     if (event.total_tokens) kLog->info("response.done usage total_tokens={}", *event.total_tokens);
     else kLog->info("response.done usage_present={} recognized_total=false", event.usage_present);
-    for (const auto& [field, count] : event.usage_numbers)
-      kLog->info("response.done usage_number {}={}", field, count);
+    for (const auto& entry : event.usage_numbers)
+      kLog->info("response.done usage_number {}={}", entry.first, entry.second);
     if (event.estimated_yuan)
       kLog->info("response.done estimated_yuan={:.6f} price_basis=per_million_tokens", *event.estimated_yuan);
     else if (event.estimated_min_yuan && event.estimated_max_yuan)
@@ -1116,7 +1120,7 @@ void Client::HandleText(const std::string& text,const IdentitySessionOrigin& ori
   if (event.exit_intent && callbacks_.on_exit_intent) callbacks_.on_exit_intent();
   if (event.type == "session.closed") NotifyClosed("session_finished");
   if (event.type == "error") {
-    const bool idle_release = event.error_code == 45000003;
+    const bool idle_release = event.error_code && *event.error_code == 45000003;
     const std::string message = std::string(event_phase)=="awaiting_created" ?
       " message="+SafeField(event.text.substr(0,100),true) : "";
     if (idle_release)

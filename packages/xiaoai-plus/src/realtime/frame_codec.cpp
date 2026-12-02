@@ -121,7 +121,7 @@ std::vector<uint8_t> BuildFrame(MessageType message_type, Serialization serializ
   WriteU32(&out, static_cast<uint32_t>(event_id));
 
   if (!is_connect_class_event(event_id)) {
-    if (!session_id.has_value() || session_id->empty()) {
+    if (!static_cast<bool>(session_id) || session_id->empty()) {
       throw std::runtime_error("session_id required for session-level events");
     }
     WriteU32(&out, static_cast<uint32_t>(session_id->size()));
@@ -184,7 +184,7 @@ Frame DecodeFrame(const std::vector<uint8_t>& data) {
     frame.event_id = static_cast<EventId>(ReadU32(data, &offset));
   }
 
-  if (frame.event_id.has_value()) {
+  if (static_cast<bool>(frame.event_id)) {
     if (is_connect_server_event(*frame.event_id)) {
       // connect_id is optional in connect-class server events. Probe first and only consume
       // when the remaining layout can still hold payload_size + payload.

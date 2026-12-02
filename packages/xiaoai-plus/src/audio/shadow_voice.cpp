@@ -92,8 +92,8 @@ void ShadowVoiceCandidate::ClearWindow() {
   pcm_cache_ = {};
   stamps_ = {};
   cached_ = write_ = voiced_frames_ = 0;
-  streak_.reset();
-  candidate_.reset();
+  streak_ = std::nullopt;
+  candidate_ = std::nullopt;
 }
 void ShadowVoiceCandidate::LatchFault() {
   input_.ClearContinuity();
@@ -139,7 +139,7 @@ ShadowResult ShadowVoiceCandidate::Push(const LocalChunk& chunk) {
       // fault must not let post-fault PCM silently bridge a new capture anchor.
       result.discarded_frames = batch.count - i - 1;
       result.candidate_events = 0;
-      result.last_candidate.reset();
+      result.last_candidate = std::nullopt;
       break;
     }
   }
@@ -178,8 +178,8 @@ bool ShadowVoiceCandidate::Process(const PairedFrame& frame, ShadowResult& resul
   if (cached_ < kCacheFrames) ++cached_;
   if (detected.voice == Voice::kNonVoice) {
     voiced_frames_ = 0;
-    streak_.reset();
-    candidate_.reset();
+    streak_ = std::nullopt;
+    candidate_ = std::nullopt;
     return true;
   }
   if (!streak_) {

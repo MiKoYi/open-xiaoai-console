@@ -10,12 +10,12 @@
 
 namespace xiaoai_plus::realtime::duplex {
 
-inline constexpr const char* kUrl =
+constexpr const char* kUrl =
     "wss://openspeech.bytedance.com/api/v3/duplex/realtime/dialogue";
-inline constexpr const char* kModel = "1.2.6.1";
-inline constexpr int kInputRate = 16000;
-inline constexpr int kOutputRate = 24000;
-inline constexpr size_t kInput20msBytes = 640;
+constexpr const char* kModel = "1.2.6.1";
+constexpr int kInputRate = 16000;
+constexpr int kOutputRate = 24000;
+constexpr size_t kInput20msBytes = 640;
 
 enum class State { kIdle, kAwaitingCreated, kActive, kClosing, kClosed, kFailed };
 

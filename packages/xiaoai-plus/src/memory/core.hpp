@@ -8,13 +8,13 @@
 
 namespace xiaoai_plus::memory {
 using Json = nlohmann::json;
-inline constexpr size_t kCacheLimit = 100*1024;
-inline constexpr size_t kSessionLimit = 256*1024;
-inline constexpr size_t kSpoolLimit = 2*1024*1024;
-inline constexpr size_t kQueueLimit = 128;
+constexpr size_t kCacheLimit = 100*1024;
+constexpr size_t kSessionLimit = 256*1024;
+constexpr size_t kSpoolLimit = 2*1024*1024;
+constexpr size_t kQueueLimit = 128;
 std::string IdentityLogText(const std::string& raw);
 std::string Redact(std::string text);
-inline constexpr size_t kInstructionsBudget = 8192;
+constexpr size_t kInstructionsBudget = 8192;
 std::string BuildInstructions(const Json& child = Json::object(), const std::string& identity = "",
                               const std::string& recent = "", bool short_resume = false, const std::vector<std::string>& names = {});
 std::string IdentityQuestion(const std::vector<std::string>& names);

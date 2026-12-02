@@ -2,22 +2,23 @@
 #include "wakeup/exit_echo_guard.hpp"
 
 #include <algorithm>
-#include <nlohmann/json.hpp>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 
 #include <unistd.h>
 
-#include <sherpa-onnx/c-api/cxx-api.h>
+#include <sherpa-onnx/c-api/c-api.h>
 
 #include "common/log.hpp"
 
 namespace xiaoai_plus::wakeup {
 
 namespace {
-
 
 const auto kLog = xiaoai_plus::GetLogger("kws");
 constexpr const char* kExitLabel = "结束";
@@ -55,12 +56,12 @@ KeywordSplit SplitKeywords(const std::string& path) {
     }
     const auto at = line.rfind('@');
     if (at != std::string::npos && Trim(line.substr(at + 1)) == kExitLabel) {
-      const bool goodbye=line.rfind("z ài j iàn",0)==0;
-      auto& lines=goodbye?out.exit_lines:out.strong_lines;
-      if(!goodbye) {
-        const auto label=StrongExitLabel(line);
-        if(label.empty()) throw std::runtime_error("unrecognized strong exit keyword");
-        line.replace(at,std::string::npos,"@"+label);
+      const bool goodbye = line.rfind("z ài j iàn", 0) == 0;
+      auto& lines = goodbye ? out.exit_lines : out.strong_lines;
+      if (!goodbye) {
+        const auto label = StrongExitLabel(line);
+        if (label.empty()) throw std::runtime_error("unrecognized strong exit keyword");
+        line.replace(at, std::string::npos, "@" + label);
       }
       if (!lines.empty()) lines += '/';
       lines += line;
@@ -77,10 +78,8 @@ KeywordSplit SplitKeywords(const std::string& path) {
   return out;
 }
 
-// The C++ wrapper only accepts a keywords file, so hand it the wake-only
-// subset through a private temp file that is removed right after loading.
-sherpa_onnx::cxx::KeywordSpotter CreateSpotter(const config::Wakeup& cfg,
-                                              const std::string& wake_lines) {
+SherpaOnnxKeywordSpotter* CreateSpotter(const config::Wakeup& cfg,
+                                         const std::string& wake_lines) {
   char path[] = "/tmp/xiaoai-kws-XXXXXX";
   const int fd = mkstemp(path);
   if (fd < 0) throw std::runtime_error("kws: cannot create temp keywords file");
@@ -96,55 +95,70 @@ sherpa_onnx::cxx::KeywordSpotter CreateSpotter(const config::Wakeup& cfg,
   }
   close(fd);
 
-  sherpa_onnx::cxx::KeywordSpotterConfig c;
-  c.model_config.model_type = "zipformer2";
-  c.model_config.tokens = cfg.tokens_path;
-  c.model_config.transducer.encoder = cfg.encoder_path;
-  c.model_config.transducer.decoder = cfg.decoder_path;
-  c.model_config.transducer.joiner = cfg.joiner_path;
+  SherpaOnnxKeywordSpotterConfig c{};
+  c.feat_config.sample_rate = 16000;
+  c.feat_config.feature_dim = 80;
+  c.model_config.transducer.encoder = cfg.encoder_path.c_str();
+  c.model_config.transducer.decoder = cfg.decoder_path.c_str();
+  c.model_config.transducer.joiner = cfg.joiner_path.c_str();
+  c.model_config.tokens = cfg.tokens_path.c_str();
   c.model_config.num_threads = cfg.kws_num_threads;
   c.model_config.provider = "cpu";
-  c.keywords_threshold = cfg.kws_threshold;
-  c.keywords_score = 3.0f;
-  c.num_trailing_blanks = 0;
+  c.model_config.model_type = "zipformer2";
   c.max_active_paths = 8;
+  c.num_trailing_blanks = 0;
+  c.keywords_score = 3.0f;
+  c.keywords_threshold = cfg.kws_threshold;
   c.keywords_file = path;
-  auto s = sherpa_onnx::cxx::KeywordSpotter::Create(c);
+
+  auto* spotter = SherpaOnnxCreateKeywordSpotter(&c);
   unlink(path);
-  if (s.Get() == nullptr) {
+  if (spotter == nullptr) {
     kLog->error("kws model load failed: spotter is null "
                 "(check model files exist and memory/disk is sufficient)");
     throw std::runtime_error(
         "kws model load failed: "
         "check model files exist and memory/disk is sufficient");
   }
-  return s;
+  return const_cast<SherpaOnnxKeywordSpotter*>(spotter);
 }
 
 }  // namespace
 
 struct ZipformerKwsEngine::Impl {
   KeywordSplit words;
-  sherpa_onnx::cxx::KeywordSpotter spotter;
-  sherpa_onnx::cxx::OnlineStream stream;
-  bool exit_enabled{false},goodbye_enabled{false};
+  SherpaOnnxKeywordSpotter* spotter{nullptr};
+  const SherpaOnnxOnlineStream* stream{nullptr};
+  bool exit_enabled{false}, goodbye_enabled{false};
   std::vector<float> samples;
 
   explicit Impl(const config::Wakeup& cfg)
       : words(SplitKeywords(cfg.keywords_file)),
-        spotter(CreateSpotter(cfg, words.wake_lines)),
-        stream(MakeStream(false,false)) {
-    // Validate the exit words now rather than at the first session.
-    if (words.exit_count > 0) (void)MakeStream(true,true);
+        spotter(CreateSpotter(cfg, words.wake_lines)) {
+    stream = MakeStream(false, false);
+    if (words.exit_count > 0) {
+      auto* probe = MakeStream(true, true);
+      SherpaOnnxDestroyOnlineStream(probe);
+    }
     kLog->info("kws keywords: {} wake, {} exit (exit only during a session)",
                words.wake_count, words.exit_count);
   }
 
-  sherpa_onnx::cxx::OnlineStream MakeStream(bool strong,bool goodbye) const {
-    std::string lines=strong?words.strong_lines:"";
-    if(goodbye && !words.exit_lines.empty()){if(!lines.empty())lines+='/';lines+=words.exit_lines;}
-    auto s = !lines.empty() ? spotter.CreateStream(lines) : spotter.CreateStream();
-    if (s.Get() == nullptr) {
+  ~Impl() {
+    if (stream != nullptr) SherpaOnnxDestroyOnlineStream(stream);
+    if (spotter != nullptr) SherpaOnnxDestroyKeywordSpotter(spotter);
+  }
+
+  const SherpaOnnxOnlineStream* MakeStream(bool strong, bool goodbye) const {
+    std::string lines = strong ? words.strong_lines : "";
+    if (goodbye && !words.exit_lines.empty()) {
+      if (!lines.empty()) lines += '/';
+      lines += words.exit_lines;
+    }
+    const auto* s = lines.empty() ? SherpaOnnxCreateKeywordStream(spotter)
+                            : SherpaOnnxCreateKeywordStreamWithKeywords(spotter,
+                                                                        lines.c_str());
+    if (s == nullptr) {
       kLog->error("kws model load failed: CreateStream returned null");
       throw std::runtime_error("kws model load failed: CreateStream returned null");
     }
@@ -168,27 +182,42 @@ struct ZipformerKwsEngine::Impl {
       samples[i] = static_cast<float>(in[i]) / 32768.0f;
     }
 
-    stream.AcceptWaveform(sample_rate, samples.data(), static_cast<int32_t>(n));
+    SherpaOnnxOnlineStreamAcceptWaveform(stream, sample_rate, samples.data(),
+                                         static_cast<int32_t>(n));
 
-    while (spotter.IsReady(&stream)) {
-      spotter.Decode(&stream);
-      auto r = spotter.GetResult(&stream);
-      if (!r.keyword.empty()) {
-        spotter.Reset(&stream);
-        const auto meta=nlohmann::json::parse(r.json);
-        return KwsHit{r.keyword,meta.at("score").get<float>()};
+    while (SherpaOnnxIsKeywordStreamReady(spotter, stream)) {
+      SherpaOnnxDecodeKeywordStream(spotter, stream);
+      const SherpaOnnxKeywordResult* r = SherpaOnnxGetKeywordResult(spotter, stream);
+      if (r != nullptr && r->keyword != nullptr && r->keyword[0] != '\0') {
+        std::string keyword = r->keyword;
+        float score = 0.0f;
+        if (r->json != nullptr) {
+          try {
+            const auto meta = nlohmann::json::parse(r->json);
+            score = meta.value("score", 0.0f);
+          } catch (...) {
+          }
+        }
+        SherpaOnnxDestroyKeywordResult(r);
+        Reset();
+        return KwsHit{keyword, score};
       }
+      if (r != nullptr) SherpaOnnxDestroyKeywordResult(r);
     }
 
     return std::nullopt;
   }
 
-  void Reset() { stream = MakeStream(exit_enabled,goodbye_enabled); }
+  void Reset() {
+    if (stream != nullptr) SherpaOnnxDestroyOnlineStream(stream);
+    stream = MakeStream(exit_enabled, goodbye_enabled);
+  }
 
-  void SetExitWordsEnabled(bool strong,bool goodbye) {
-    if (strong==exit_enabled && goodbye==goodbye_enabled)return;
-    exit_enabled=strong;goodbye_enabled=goodbye;
-    stream=MakeStream(strong,goodbye);
+  void SetExitWordsEnabled(bool strong, bool goodbye) {
+    if (strong == exit_enabled && goodbye == goodbye_enabled) return;
+    exit_enabled = strong;
+    goodbye_enabled = goodbye;
+    Reset();
   }
 };
 
@@ -214,11 +243,11 @@ void ZipformerKwsEngine::Reset() {
 
 void ZipformerKwsEngine::SetExitWordsEnabled(bool enabled) {
   if (impl_) {
-    impl_->SetExitWordsEnabled(enabled,enabled);
+    impl_->SetExitWordsEnabled(enabled, enabled);
   }
 }
 
-void ZipformerKwsEngine::SetExitWordsEnabled(bool strong,bool goodbye) {
-  if(impl_)impl_->SetExitWordsEnabled(strong,goodbye);
+void ZipformerKwsEngine::SetExitWordsEnabled(bool strong, bool goodbye) {
+  if (impl_) impl_->SetExitWordsEnabled(strong, goodbye);
 }
 }  // namespace xiaoai_plus::wakeup

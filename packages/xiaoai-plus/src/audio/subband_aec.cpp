@@ -146,7 +146,7 @@ std::vector<int16_t> SubbandAec::Process(const int16_t* mic, const int16_t* ref,
   const size_t take = std::min(n, out_pending_.size());
   std::vector<int16_t> out(n, 0);
   for (size_t i = 0; i < take; ++i)
-    out[i] = static_cast<int16_t>(std::lround(std::clamp(out_pending_[i], -32768.0, 32767.0)));
+    out[i] = static_cast<int16_t>(std::lround(std::max(-32768.0, std::min(32767.0, out_pending_[i]))));
   out_pending_.erase(out_pending_.begin(), out_pending_.begin() + take);
   return out;
 }

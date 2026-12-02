@@ -300,13 +300,18 @@ Config load(const std::string& path, bool memory_only) {
   if (!path.empty()) {
     auto sections = ParseIni(path);
 
-    if (auto it = sections.find("realtime"); it != sections.end()) {
+    {
+      auto it = sections.find("realtime");
+      if (it != sections.end()) {
       const auto& kv = it->second;
       SetIfPresent(kv, "protocol", &cfg.realtime.protocol);
-      if (auto playmate = kv.find("playmate"); playmate != kv.end()) {
+      {
+        auto playmate = kv.find("playmate");
+        if (playmate != kv.end()) {
         if (playmate->second == "on") cfg.realtime.playmate = true;
         else if (playmate->second == "off") cfg.realtime.playmate = false;
         else throw std::runtime_error("realtime.playmate must be on or off");
+      }
       }
       SetIfPresent(kv, "api_key", &cfg.realtime.api_key);
       SetIfPresent(kv, "app_id", &cfg.realtime.app_id);
@@ -318,67 +323,102 @@ Config load(const std::string& path, bool memory_only) {
       SetIfPresent(kv, "system_role", &cfg.realtime.preset.system_role);
       SetIfPresent(kv, "speaking_style", &cfg.realtime.preset.speaking_style);
     }
+    }
 
-    if (auto it = sections.find("realtime.o2"); it != sections.end()) {
-      if(auto value=it->second.find("end_smooth_window_ms");value!=it->second.end()) {
+    {
+      auto it = sections.find("realtime.o2");
+      if (it != sections.end()) {
+      {
+        auto value=it->second.find("end_smooth_window_ms");
+        if (value!=it->second.end()) {
         size_t parsed=0;
         try{cfg.realtime.o2_end_smooth_window_ms=std::stoi(value->second,&parsed);}
         catch(...){throw std::runtime_error("invalid realtime.o2.end_smooth_window_ms");}
         if(parsed!=value->second.size())throw std::runtime_error("invalid realtime.o2.end_smooth_window_ms");
       }
+      }
       SetIfPresent(it->second,"voice",&cfg.realtime.o2_voice);
     }
+    }
 
-    if (auto it = sections.find("wakeup"); it != sections.end()) {
+    {
+      auto it = sections.find("wakeup");
+      if (it != sections.end()) {
       const auto& kv = it->second;
-      if (auto agc = kv.find("kws_agc"); agc != kv.end()) {
+      {
+        auto agc = kv.find("kws_agc");
+        if (agc != kv.end()) {
         if (agc->second == "on") cfg.wakeup.kws_agc = true;
         else if (agc->second == "off") cfg.wakeup.kws_agc = false;
         else throw std::runtime_error("wakeup.kws_agc must be on or off");
       }
+      }
       SetIfPresent(kv, "say_hello", &cfg.wakeup.say_hello);
-      if (auto s = kv.find("spoken_cues"); s != kv.end()) {
+      {
+        auto s = kv.find("spoken_cues");
+        if (s != kv.end()) {
         if (s->second != "on" && s->second != "off")
           throw std::runtime_error("wakeup.spoken_cues must be on or off");
         cfg.wakeup.spoken_cues = s->second == "on";
       }
+      }
       SetIfPresent(kv, "keywords_file", &cfg.wakeup.keywords_file);
       SetIfPresent(kv, "kws_threshold", &cfg.wakeup.kws_threshold);
-      if(auto threads=kv.find("kws_num_threads");threads!=kv.end()) {
+      {
+        auto threads=kv.find("kws_num_threads");
+        if (threads!=kv.end()) {
         size_t parsed=0;
         try {cfg.wakeup.kws_num_threads=std::stoi(threads->second,&parsed);}
         catch(...) {throw std::runtime_error("wakeup.kws_num_threads must be a positive integer");}
         if(parsed!=threads->second.size())throw std::runtime_error("wakeup.kws_num_threads must be a positive integer");
       }
+      }
       SetIfPresent(kv, "exit_playback_threshold", &cfg.wakeup.exit_playback_threshold);
-      if (auto shift = kv.find("s32_shift"); shift != kv.end()) {
+      {
+        auto shift = kv.find("s32_shift");
+        if (shift != kv.end()) {
         if (shift->second == "8") cfg.wakeup.s32_shift = 8;
         else if (shift->second == "16") cfg.wakeup.s32_shift = 16;
         else throw std::runtime_error("wakeup.s32_shift must be 8 or 16");
       }
-      if (auto channel = kv.find("input_channel"); channel != kv.end()) {
+      }
+      {
+        auto channel = kv.find("input_channel");
+        if (channel != kv.end()) {
         if (channel->second == "beamformed") cfg.wakeup.input_channel = -1;
         else if (channel->second == "0" || channel->second == "1" || channel->second == "2")
           cfg.wakeup.input_channel = channel->second[0] - '0';
         else throw std::runtime_error("wakeup.input_channel must be beamformed or 0..2");
       }
+      }
+    }
     }
 
-    if (auto it = sections.find("conversation"); it != sections.end()) {
+    {
+      auto it = sections.find("conversation");
+      if (it != sections.end()) {
       const auto& kv = it->second;
-      if(auto v=kv.find("smart_turn");v!=kv.end()) {
+      {
+        auto v=kv.find("smart_turn");
+        if (v!=kv.end()) {
         if(v->second=="on")cfg.conversation.smart_turn=true;
         else if(v->second=="off")cfg.conversation.smart_turn=false;
         else throw std::runtime_error("conversation.smart_turn must be on or off");
       }
-      if(auto v=kv.find("ordinary_barge_in");v!=kv.end()) {
+      }
+      {
+        auto v=kv.find("ordinary_barge_in");
+        if (v!=kv.end()) {
         if(v->second=="on")cfg.conversation.ordinary_barge_in=true;
         else if(v->second=="off")cfg.conversation.ordinary_barge_in=false;
         else throw std::runtime_error("conversation.ordinary_barge_in must be on or off");
       }
+      }
       SetIfPresent(kv, "duplex_mode", &cfg.conversation.duplex_mode);
       SetIfPresent(kv, "echo_canceller", &cfg.conversation.echo_canceller);
-      if (auto limit = kv.find("daily_token_limit"); limit != kv.end()) {
+      {
+        auto limit = kv.find("daily_token_limit");
+        if (limit != kv.end()) {
         if (limit->second.empty() ||
             !std::all_of(limit->second.begin(), limit->second.end(),
                          [](unsigned char c) { return std::isdigit(c); })) {
@@ -387,30 +427,40 @@ Config load(const std::string& path, bool memory_only) {
         try { cfg.conversation.daily_token_limit = std::stoull(limit->second); }
         catch (...) { throw std::runtime_error("conversation.daily_token_limit is too large"); }
       }
-      for (const auto& [key, target] :
+      }
+      for (const auto& entry :
            {std::pair<const char*, int*>{"idle_seconds", &cfg.conversation.idle_seconds},
             {"smart_turn_complete_ms", &cfg.conversation.smart_turn_complete_ms},
             {"smart_turn_open_ms", &cfg.conversation.smart_turn_open_ms},
             {"absolute_timeout_seconds", &cfg.conversation.absolute_timeout_seconds},
             {"barge_processing_io_delay_hint_ms", &cfg.conversation.barge_processing_io_delay_hint_ms}}) {
-        if (auto value = kv.find(key); value != kv.end()) {
+        {
+          auto value = kv.find(entry.first);
+          if (value != kv.end()) {
           const auto& raw = value->second;
           if (raw.empty() || !std::all_of(raw.begin(), raw.end(),
               [](unsigned char c) { return std::isdigit(c); })) {
-            throw std::runtime_error(std::string("conversation.") + key + " must be decimal");
+            throw std::runtime_error(std::string("conversation.") + entry.first + " must be decimal");
           }
-          try { *target = std::stoi(raw); }
-          catch (...) { throw std::runtime_error(std::string("conversation.") + key + " is too large"); }
+          try { *entry.second = std::stoi(raw); }
+          catch (...) { throw std::runtime_error(std::string("conversation.") + entry.first + " is too large"); }
+        }
         }
       }
     }
+    }
 
-    if (auto it = sections.find("memory"); it != sections.end()) {
+    {
+      auto it = sections.find("memory");
+      if (it != sections.end()) {
       const auto& kv = it->second;
-      if (auto enabled = kv.find("enabled"); enabled != kv.end()) {
+      {
+        auto enabled = kv.find("enabled");
+        if (enabled != kv.end()) {
         if (enabled->second == "on") cfg.memory.enabled = true;
         else if (enabled->second == "off") cfg.memory.enabled = false;
         else throw std::runtime_error("memory.enabled must be on or off");
+      }
       }
       SetIfPresent(kv, "server_url", &cfg.memory.server_url);
       SetIfPresent(kv, "server", &cfg.memory.server_url);
@@ -419,7 +469,9 @@ Config load(const std::string& path, bool memory_only) {
       SetIfPresent(kv, "device_secret", &cfg.memory.device_secret);
       SetIfPresent(kv, "cache_dir", &cfg.memory.cache_dir);
       SetIfPresent(kv, "identity_question", &cfg.memory.identity_question);
-      if(auto v=kv.find("child_names");v!=kv.end()) {
+      {
+        auto v=kv.find("child_names");
+        if (v!=kv.end()) {
         std::istringstream names(v->second);std::string name;
         while(std::getline(names,name,',')) {
           const auto first=name.find_first_not_of(" \t\r\n");
@@ -428,17 +480,26 @@ Config load(const std::string& path, bool memory_only) {
           if(cfg.memory.child_names.size()<16)cfg.memory.child_names.push_back(name);
         }
       }
-      if(auto v=kv.find("identity_text_log");v!=kv.end()) {
+      }
+      {
+        auto v=kv.find("identity_text_log");
+        if (v!=kv.end()) {
         if(v->second=="on")cfg.memory.identity_text_log=true;
         else if(v->second=="off")cfg.memory.identity_text_log=false;
         else throw std::runtime_error("memory.identity_text_log must be on or off");
       }
+      }
+    }
     }
 
-    if (auto it = sections.find("stop_key"); it != sections.end()) {
+    {
+      auto it = sections.find("stop_key");
+      if (it != sections.end()) {
       const auto& kv = it->second;
       SetIfPresent(kv, "device", &cfg.stop_key.device);
-      if (auto code = kv.find("key_code"); code != kv.end()) {
+      {
+        auto code = kv.find("key_code");
+        if (code != kv.end()) {
         const auto& raw = code->second;
         if (raw == "-1") cfg.stop_key.key_code = -1;
         else {
@@ -449,16 +510,24 @@ Config load(const std::string& path, bool memory_only) {
           catch (...) { throw std::runtime_error("stop_key.key_code is too large"); }
         }
       }
+      }
+    }
     }
 
-    if (auto it = sections.find("audio"); it != sections.end()) {
+    {
+      auto it = sections.find("audio");
+      if (it != sections.end()) {
       const auto& kv = it->second;
       SetIfPresent(kv, "playback_gain", &cfg.audio.playback_gain);
-      if (auto dump = kv.find("dump_output_audio_raw"); dump != kv.end()) {
+      {
+        auto dump = kv.find("dump_output_audio_raw");
+        if (dump != kv.end()) {
         if (dump->second != "0" && dump->second != "1")
           throw std::runtime_error("audio.dump_output_audio_raw must be 0 or 1");
         cfg.audio.dump_output_audio_raw = dump->second == "1";
       }
+      }
+    }
     }
   }
 

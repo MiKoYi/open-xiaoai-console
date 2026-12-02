@@ -131,6 +131,8 @@ class App {
   void PlaybackControlLoop();
   void InterruptPlayback(audio::SessionCue cue = audio::SessionCue::kNone);
   void PlaySessionCue();
+  void StartWakeLed();
+  void StopWakeLed();
 
   config::Config cfg_;
   audio::VolumeControl volume_;

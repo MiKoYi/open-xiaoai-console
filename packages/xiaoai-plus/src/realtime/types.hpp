@@ -53,9 +53,9 @@ enum class EventId : uint32_t {
   kDialogCommonError = 599,
 };
 
-inline constexpr uint8_t kProtocolVersion = 0x1;
-inline constexpr uint8_t kHeaderSize = 0x1;
-inline constexpr uint8_t kHeaderByte0 = static_cast<uint8_t>((kProtocolVersion << 4) | kHeaderSize);
+constexpr uint8_t kProtocolVersion = 0x1;
+constexpr uint8_t kHeaderSize = 0x1;
+constexpr uint8_t kHeaderByte0 = static_cast<uint8_t>((kProtocolVersion << 4) | kHeaderSize);
 
 inline bool is_connect_class_event(EventId event_id) {
   switch (event_id) {

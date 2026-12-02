@@ -5,7 +5,7 @@
 #include "realtime/frame_codec.hpp"
 
 namespace xiaoai_plus::realtime::o2 {
-inline constexpr const char* kUrl = "wss://openspeech.bytedance.com/api/v3/realtime/dialogue";
+constexpr const char* kUrl = "wss://openspeech.bytedance.com/api/v3/realtime/dialogue";
 // Wire adapter only. Identity, memory, playback and billing use the same v3 events.
 class Session {
  public:

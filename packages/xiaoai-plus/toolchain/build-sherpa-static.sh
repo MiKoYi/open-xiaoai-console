@@ -41,6 +41,8 @@ docker run --rm --platform linux/amd64 \
     SYSROOT=/opt/sysroot cmake .. \
       -DCMAKE_TOOLCHAIN_FILE=/workspace/armv7-linux-gnueabihf.cmake \
       -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_C_FLAGS="-D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32" \
+      -DCMAKE_CXX_FLAGS="-D_TIME_BITS=32 -D_FILE_OFFSET_BITS=32" \
       -DCMAKE_INSTALL_PREFIX=/workspace/assets/sherpa_onnx_static \
       -DBUILD_SHARED_LIBS=OFF \
       -DSHERPA_ONNX_ENABLE_C_API=ON \
