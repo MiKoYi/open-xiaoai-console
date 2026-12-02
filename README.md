@@ -18,11 +18,6 @@
 
 ![配置页](packages/flash-gui-py/docs/screenshot-config.png)
 
-## 下载
-
-- **Windows 控制台 v1.0.0**：[Releases · v1.0.0](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/v1.0.0)（`OpenXiaoAIConsole.exe`，单文件）
-- **XiaoAI-Plus 部署包**：[Releases · v0.1.0](https://github.com/MiKoYi/open-xiaoai-console/releases/tag/v0.1.0)（`oh2p.tar.gz`）
-
 ## 功能
 
 - **刷机**：官方固件下载 + SHA256 校验、自动抓上电窗口、`bulkcmd` 重试、错误翻译、一键恢复原厂
