@@ -2,6 +2,11 @@
 set -eu
 umask 077
 
+# The 4.9 OH2P kernel logs every unknown time64 syscall together with a full
+# register dump. The resulting flood can starve the watchdog, so keep those
+# diagnostics off; the speaker tolerates the ENOSYS return itself.
+echo 0 > /proc/sys/debug/exception-trace 2>/dev/null || true
+
 # 纯自启动脚本：开机时拉起 xiaoai_plus_speaker
 
 APP_DIR="/data/xiaoai-plus"
