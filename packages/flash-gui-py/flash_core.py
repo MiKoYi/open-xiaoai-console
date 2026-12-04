@@ -62,6 +62,11 @@ class ModelInfo:
 
     @property
     def official_url(self) -> str:
+        if self.model == "OH2P" and self.version == "1.62.41":
+            return (
+                "https://github.com/MiKoYi/open-xiaoai-console/releases/download/"
+                "OH2P_1.62.41/OH2P_1.62.41.squashfs"
+            )
         return f"{RELEASE_BASE}/{self.model}_{self.version}/{self.official_filename}"
 
 
@@ -78,10 +83,10 @@ MODELS = {
     "OH2P": ModelInfo(
         model="OH2P",
         name="Xiaomi 智能音箱 Pro（OH2P）",
-        version="1.60.2",
-        filename="OH2P_1.60.2_patched.squashfs",
-        url="https://github.com/MiKoYi/open-xiaoai-console/releases/download/firmware-oh2p-1.60.2/OH2P_1.60.2_patched.squashfs",
-        sha256="b235f13be02aa27200f00a67a196570738f1ba984ca8a535a8ffdfbf0b50a9bd",
+        version="1.62.41",
+        filename="OH2P_1.62.41_patched.squashfs",
+        url="https://github.com/MiKoYi/open-xiaoai-console/releases/download/OH2P_1.62.41/OH2P_1.62.41_patched.squashfs",
+        sha256="08bbc9b60c4dcb6b39d4009157e890398ed1b07a5c85d82647d86a9468b540c9",
         connection="无需拆机，直接用 Type-C 数据线连接音箱底部接口",
     ),
 }

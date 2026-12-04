@@ -756,7 +756,7 @@ async function startFlash() {
   if (!exe) return toast("请先指定 Amlogic 刷机工具的 update.exe", true);
   if (!image) return toast("请先选择补丁固件", true);
   const ok = await askConfirm(
-    `开始前请再确认：\n\n• 音箱是「${model.name}」\n• 当前固件是 ${model.version}\n• ${model.connection}\n\n` +
+    `开始前请再确认：\n\n• 音箱是「${model.name}」\n• ${model.connection}\n\n` +
     `点「确定」后请立刻拔掉电源再插上。刷机有变砖风险，确定继续吗？`,
     { title: "确认开始刷机", okText: "开始刷机" },
   );
