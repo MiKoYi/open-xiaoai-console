@@ -575,15 +575,8 @@ def test_firmware(path: str, model: str = "LX06") -> FirmwareCheck:
 
     name_lower = file_path.name.lower()
     if info.model.lower() not in name_lower:
-        result.error = f"这不是 {info.name} 的固件（文件名：{file_path.name}）。请重新选择或下载 {info.filename}。"
+        result.error = f"这不是 {info.name} 的固件（文件名：{file_path.name}）。请重新选择对应机型的固件。"
         return result
-
-    version_match = re.search(r"(\d+\.\d+\.\d+)", file_path.name)
-    if version_match and version_match.group(1) != info.version:
-        result.warnings.append(
-            f"固件版本 {version_match.group(1)} 与工具内置的 {info.version} 不一致，"
-            f"请确认设备当前固件也是 {version_match.group(1)}，跨版本刷机有风险。"
-        )
 
     if "_patched" not in name_lower:
         result.warnings.append("文件名里没有 _patched，这可能是原厂固件——刷入后不会开启 SSH。")

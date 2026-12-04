@@ -109,12 +109,12 @@ class FakeToolCase(unittest.TestCase):
         self.assertFalse(core.test_firmware(str(self.lx06_image), "OH2P").ok)
         self.assertFalse(core.test_firmware(str(self.oh2p_image), "LX06").ok)
 
-    def test_firmware_version_mismatch_warns(self) -> None:
+    def test_firmware_other_version_is_supported(self) -> None:
         old = self.temp_dir / "LX06_1.88.206_patched.squashfs"
         make_image(old)
         check = core.test_firmware(str(old), "LX06")
         self.assertTrue(check.ok)
-        self.assertTrue(check.warnings)
+        self.assertFalse(any("版本" in warning for warning in check.warnings))
 
     def test_firmware_unknown_name_rejected(self) -> None:
         plain = self.temp_dir / "mystery.squashfs"

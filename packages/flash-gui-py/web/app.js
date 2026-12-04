@@ -213,7 +213,7 @@ function currentModel() {
 
 function updateModelTip() {
   const model = currentModel();
-  $("#model-tip").textContent = `${model.name}：${model.connection}；当前支持固件版本 ${model.version}。`;
+  $("#model-tip").textContent = `${model.name}：${model.connection}`;
 }
 
 function updateImageInfo() {

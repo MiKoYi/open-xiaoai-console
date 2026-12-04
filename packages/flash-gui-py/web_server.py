@@ -473,7 +473,6 @@ def bootstrap_payload(hub: Hub) -> dict:
             {
                 "key": info.model,
                 "name": info.name,
-                "version": info.version,
                 "connection": info.connection,
                 "filename": info.filename,
             }
