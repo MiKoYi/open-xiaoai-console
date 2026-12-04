@@ -67,7 +67,7 @@ class FakeToolCase(unittest.TestCase):
             return []
         return path.read_text(encoding="utf-8").splitlines()
 
-    def run_flow(self, action: str, image: Path | None = None, model: str = "LX06") -> list[str]:
+    def run_flow(self, action: str, image: Path | None = None, model: str = "LX06", part: str = "boot0") -> list[str]:
         logs: list[str] = []
 
         def notify(kind: str, text: str, level: str) -> None:
@@ -78,6 +78,8 @@ class FakeToolCase(unittest.TestCase):
             core.start_flash_flow(self.update_exe, str(image), model, notify, timeout=10)
         elif action == "restore":
             core.start_restore_flow(self.update_exe, model, notify, timeout=10)
+        elif action == "switch_boot":
+            core.switch_boot_flow(self.update_exe, part, model, notify, timeout=10)
         elif action == "identify":
             core.test_device_flow(self.update_exe, notify, timeout=10)
         return logs
@@ -213,6 +215,21 @@ class FakeToolCase(unittest.TestCase):
     def test_restore(self) -> None:
         self.reset_calls()
         self.run_flow("restore")
+        joined = "\n".join(self.calls())
+        self.assertIn("bulkcmd setenv boot_part boot1", joined)
+        self.assertIn("bulkcmd saveenv", joined)
+
+    def test_switch_boot0(self) -> None:
+        self.reset_calls()
+        logs = self.run_flow("switch_boot", model="OH2P", part="boot0")
+        joined = "\n".join(self.calls())
+        self.assertIn("bulkcmd setenv boot_part boot0", joined)
+        self.assertIn("bulkcmd saveenv", joined)
+        self.assertTrue(any("boot0" in line for line in logs))
+
+    def test_switch_boot1(self) -> None:
+        self.reset_calls()
+        self.run_flow("switch_boot", model="OH2P", part="boot1")
         joined = "\n".join(self.calls())
         self.assertIn("bulkcmd setenv boot_part boot1", joined)
         self.assertIn("bulkcmd saveenv", joined)

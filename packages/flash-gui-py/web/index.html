@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open-XiaoAI 控制台</title>
 <link rel="icon" href="/icon.ico">
-<link rel="stylesheet" href="/style.css?v=20261127">
+<link rel="stylesheet" href="/style.css?v=20261204">
 </head>
 <body>
 <div class="app">
@@ -66,6 +66,17 @@
           <button class="btn" id="btn-find-exe">自动查找</button>
         </div>
         <div class="hint" id="exe-info"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">启动分区</div>
+        <div class="row">
+          <button class="btn" id="btn-boot0">切换到 boot0（补丁系统）</button>
+          <button class="btn" id="btn-boot1">切换到 boot1（原厂系统）</button>
+        </div>
+        <div class="hint">
+          只修改 U-Boot 的启动分区，不刷写固件。切换时按提示重新给音箱上电；boot0 / boot1 分别对应两套 system 分区。
+        </div>
       </section>
 
       <div class="actions">
@@ -323,6 +334,6 @@
 </div>
 
 <div class="toast hidden" id="toast"></div>
-<script src="/app.js?v=20261127"></script>
+<script src="/app.js?v=20261204"></script>
 </body>
 </html>

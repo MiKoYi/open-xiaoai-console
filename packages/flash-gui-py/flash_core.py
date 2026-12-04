@@ -256,7 +256,7 @@ def is_admin() -> bool:
         return False
 
 
-def _start_elevated_worker(events: Path, action: str, update_exe: str, image_path: str, model: str, timeout: int) -> int:
+def _start_elevated_worker(events: Path, action: str, update_exe: str, image_path: str, model: str, part: str, timeout: int) -> int:
     if not FLASH_WORKER.is_file():
         raise FlashError("缺少 flash_worker.py，无法以管理员权限运行刷机工具。")
     parameters = subprocess.list2cmdline(
@@ -267,6 +267,7 @@ def _start_elevated_worker(events: Path, action: str, update_exe: str, image_pat
             "--events", str(events),
             "--image", str(image_path or ""),
             "--model", str(model),
+            "--part", str(part or ""),
             "--timeout", str(int(timeout)),
         ]
     )
@@ -360,11 +361,11 @@ def _pump_events(handle: int, events: Path, notify: Notify, wait_seconds: float)
     return version
 
 
-def _run_elevated(action: str, update_exe: str, image_path: str, model: str, notify: Notify, timeout: int) -> str:
+def _run_elevated(action: str, update_exe: str, image_path: str, model: str, part: str, notify: Notify, timeout: int) -> str:
     with tempfile.TemporaryDirectory(prefix="open-xiaoai-flash-") as temp:
         events = Path(temp) / "events.jsonl"
         events.touch()
-        handle = _start_elevated_worker(events, action, update_exe, image_path, model, timeout)
+        handle = _start_elevated_worker(events, action, update_exe, image_path, model, part, timeout)
         return _pump_events(handle, events, notify, timeout + 600)
 
 
@@ -373,11 +374,12 @@ def run_flash_action(
     update_exe: str,
     image_path: str = "",
     model: str = "LX06",
+    part: str = "boot0",
     notify: Notify = None,
     timeout: int = 180,
     elevate: Optional[bool] = None,
 ) -> str:
-    """执行刷机动作（flash / restore / identify），返回识别到的 bootrom 版本。
+    """执行刷机动作（flash / restore / identify / switch_boot）。
 
     elevate=None 时按当前权限自动判断：Windows 上不是管理员就拉起提权子进程，
     保证 update.exe 以管理员权限访问 USB 设备；已经是管理员则直接在本进程执行。
@@ -385,7 +387,7 @@ def run_flash_action(
     if elevate is None:
         elevate = os.name == "nt" and not is_admin()
     if elevate and os.name == "nt":
-        return _run_elevated(action, update_exe, image_path, model, notify, timeout)
+        return _run_elevated(action, update_exe, image_path, model, part, notify, timeout)
 
     if action == "flash":
         start_flash_flow(update_exe, image_path, model, notify=notify, timeout=timeout)
@@ -393,6 +395,8 @@ def run_flash_action(
     if action == "restore":
         start_restore_flow(update_exe, model, notify=notify, timeout=timeout)
         return ""
+    if action == "switch_boot":
+        return switch_boot_flow(update_exe, part, model, notify=notify, timeout=timeout)
     if action == "identify":
         return test_device_flow(update_exe, notify=notify, timeout=timeout).version
     raise FlashError(f"未知的刷机操作：{action}")
@@ -737,6 +741,31 @@ def start_flash_flow(
 
     _log(notify, "✅ 刷机完成！请拔掉数据线和电源，等 5 秒后重新上电。", "ok")
     _status(notify, "✅ 刷机完成，请重新上电")
+
+
+def switch_boot_flow(
+    update_exe: str,
+    part: str = "boot0",
+    model: str = "OH2P",
+    notify: Notify = None,
+    timeout: int = 180,
+) -> str:
+    """只切换 U-Boot 启动分区，不刷写 system 分区。"""
+    if part not in ("boot0", "boot1"):
+        raise FlashError(f"不支持的启动分区：{part}（仅支持 boot0 / boot1）")
+    info = get_model_info(model)
+    target = "补丁系统" if part == "boot0" else "原厂系统"
+    _log(notify, f"切换启动分区：{info.name} → {part}（{target}）", "warn")
+    _log(notify, "请现在拔掉音箱电源，然后再插上。", "warn")
+    _status(notify, "等待设备… 请重新给音箱上电")
+    device = wait_for_device(update_exe, timeout=timeout, notify=notify)
+    _log(notify, f"已识别到设备，bootrom 版本：{device.version}", "ok")
+    _status(notify, f"正在切换启动分区到 {part}…")
+    bulk_cmd(update_exe, f"setenv boot_part {part}", notify=notify)
+    bulk_cmd(update_exe, "saveenv", notify=notify)
+    _log(notify, f"✅ 启动分区已切换为 {part}（{target}），请重新上电。", "ok")
+    _status(notify, f"✅ 已切换到 {part}")
+    return device.version
 
 
 def start_restore_flow(update_exe: str, model: str = "LX06", notify: Notify = None, timeout: int = 180) -> None:

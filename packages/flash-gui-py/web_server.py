@@ -120,6 +120,15 @@ class Hub:
             notify=self.notify,
         )
 
+    def _do_switch_boot(self, params: dict) -> str:
+        return core.run_flash_action(
+            "switch_boot",
+            params["exe"],
+            model=params.get("model", "OH2P"),
+            part=params.get("part", "boot1"),
+            notify=self.notify,
+        )
+
     def _do_download(self, params: dict) -> str:
         path = core.download_firmware(
             self.root_dir / "firmware",

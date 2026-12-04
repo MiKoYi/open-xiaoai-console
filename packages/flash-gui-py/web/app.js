@@ -94,6 +94,7 @@ function setBusy(busy) {
   const ids = [
     "btn-flash", "btn-restore", "btn-identify", "btn-download-patched",
     "btn-download-official", "btn-patch", "btn-find-exe", "btn-driver",
+    "btn-boot0", "btn-boot1",
     "btn-hm-connect", "btn-hm-open", "btn-hm-deploy", "btn-hm-status",
     "btn-xp-status", "btn-xp-install", "btn-xp-autostart", "btn-xp-save",
     "btn-xp-start", "btn-xp-stop", "btn-xp-restart", "btn-xp-logs", "btn-xp-offline",
@@ -530,6 +531,8 @@ function bindUI() {
   $("#btn-find-exe").addEventListener("click", () => start("find_exe", {}));
   $("#btn-flash").addEventListener("click", startFlash);
   $("#btn-restore").addEventListener("click", startRestore);
+  $("#btn-boot0").addEventListener("click", () => startBootSwitch("boot0"));
+  $("#btn-boot1").addEventListener("click", () => startBootSwitch("boot1"));
   $("#btn-identify").addEventListener("click", () => start("identify", { exe: $("#exe-path").value.trim() }));
   $("#btn-driver").addEventListener("click", () => start("install_driver", { exe: $("#exe-path").value.trim() }));
   $("#btn-tutorial").addEventListener("click", () => window.open(S.data.tutorial_url, "_blank"));
@@ -770,6 +773,20 @@ async function startRestore() {
   );
   if (!ok) return;
   start("restore", { exe, model: S.model });
+}
+
+async function startBootSwitch(part) {
+  const exe = $("#exe-path").value.trim();
+  if (!exe) return toast("请先指定 update.exe", true);
+  const label = part === "boot0" ? "补丁系统" : "原厂系统";
+  const ok = await askConfirm(
+    `将把启动分区切换为 ${part}（${label}）。\n\n` +
+    "只修改 U-Boot 启动分区，不会刷写固件。\n" +
+    "点「确定」后请立刻拔掉音箱电源再插上，按提示等待识别。继续吗？",
+    { title: "切换启动分区", okText: "开始切换" },
+  );
+  if (!ok) return;
+  start("switch_boot", { exe, part, model: S.model });
 }
 
 async function startPatchFlow() {

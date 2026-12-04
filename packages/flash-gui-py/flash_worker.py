@@ -16,11 +16,12 @@ import flash_core
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Open-XiaoAI 刷机子进程")
-    parser.add_argument("--action", required=True, choices=("flash", "restore", "identify"))
+    parser.add_argument("--action", required=True, choices=("flash", "restore", "identify", "switch_boot"))
     parser.add_argument("--exe", required=True)
     parser.add_argument("--events", required=True)
     parser.add_argument("--image", default="")
     parser.add_argument("--model", default="LX06")
+    parser.add_argument("--part", default="boot0", choices=("boot0", "boot1"))
     parser.add_argument("--timeout", type=int, default=180)
     args = parser.parse_args(argv)
 
@@ -45,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
                 )
             elif args.action == "restore":
                 flash_core.start_restore_flow(args.exe, args.model, notify=notify, timeout=args.timeout)
+            elif args.action == "switch_boot":
+                flash_core.switch_boot_flow(
+                    args.exe, args.part, args.model, notify=notify, timeout=args.timeout
+                )
             else:
                 device = flash_core.test_device_flow(args.exe, notify=notify, timeout=args.timeout)
                 emit({"type": "result", "version": device.version})
